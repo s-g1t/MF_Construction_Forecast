@@ -56,15 +56,23 @@ base_lags <- list(business_days = 0,
                   fmac_hpi_growth = 1)
 
 # periphery candidates competing for the remaining seats - starting lag is the screener rank-1 lag
-# lockin_x_wac_spread is the era dummy interaction, current_share_x_hpi is the stress x equity interaction
+# shock versions are era dummy interactions built in data configuration - plain and shocked compete for seats
+# base shock terms test slope change alone, periphery shock terms enter paired with their plain version
 candidate_vars <- list(seasoned_12m_share = 1,
                        wala_months = 1,
                        fred_pmms_12wk_delta = 1,
                        fred_pmms_12wk_volatility = 1,
                        prior_refi_share = 1,
                        current_share = 1,
-                       lockin_x_wac_spread = 1,
-                       current_share_x_hpi = 1)
+                       wac_spread_shock = 1,
+                       fred_pmms_shock = 1,
+                       fmac_hpi_growth_shock = 1,
+                       seasoned_12m_share_shock = 1,
+                       wala_months_shock = 1,
+                       fred_pmms_12wk_delta_shock = 1,
+                       fred_pmms_12wk_volatility_shock = 1,
+                       prior_refi_share_shock = 1,
+                       current_share_shock = 1)
 
 # choose the start of the training window (earliest series start is Q4 2013...prior is unreliable)
 pif_window <- "2013 Oct"
@@ -81,9 +89,7 @@ min_improvement <- 0.001
 # *************************************************************************************************************************
 
 pif_data <- read_csv("~/pif_forecast/data/pif_fcast_vars_data.csv") %>%
-            mutate(date = mdy(date),
-                   lockin_x_wac_spread = if_else(date >= ymd("2022-07-01"), wac_spread, 0),
-                   current_share_x_hpi = current_share * fmac_hpi_growth) %>%
+            mutate(date = mdy(date)) %>%
             filter(date >= window_start, date <= vintage_date) %>%
             arrange(date)
 
@@ -169,16 +175,21 @@ for (round in 1:length(candidate_vars))
    best_var <- NULL
    best_lag <- NA_integer_
    best_wape <- Inf
+   best_trial <- NULL
    for (i in remaining_vars)
      {for (candidate in candidate_lags[[i]])
         {trial_lags <- current_lags
          trial_lags[[i]] <- candidate
+         # periphery shock terms enter paired with plain version so pre-lock-in slope is not forced to zero
+         plain_var <- str_remove(i, "_shock$")
+         if (str_detect(i, "_shock$") & !plain_var %in% names(trial_lags)) {trial_lags[[plain_var]] <- candidate}
          trial_wape <- score_lags(trial_lags)
          cat(glue("round {round} | try {i} lag {candidate} | wape {round(trial_wape, 4)}"), "\n", sep = "")
          if (trial_wape < best_wape)
            {best_var <- i
             best_lag <- candidate
-            best_wape <- trial_wape}
+            best_wape <- trial_wape
+            best_trial <- trial_lags}
         }
      }
    marginal_gain <- current_wape - best_wape
@@ -188,7 +199,7 @@ for (round in 1:length(candidate_vars))
                                                         entered = entered)
    cat(glue("round {round} | best addition {best_var} lag {best_lag} | wape {round(best_wape, 4)} | gain {round(marginal_gain, 4)} | entered {entered}"), "\n", sep = "")
    if (!entered) break
-   current_lags[[best_var]] <- best_lag
+   current_lags <- best_trial
    current_wape <- best_wape
   }
 
