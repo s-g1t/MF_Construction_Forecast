@@ -81,7 +81,7 @@ min_improvement <- 0.001
 # *************************************************************************************************************************
 
 pif_data <- read_csv("~/pif_forecast/data/pif_fcast_vars_data.csv") %>%
-            mutate(date = mdy(date),
+            mutate(date = ymd(date),
                    lockin_x_wac_spread = if_else(date >= ymd("2022-07-01"), wac_spread, 0),
                    current_share_x_hpi = current_share * fmac_hpi_growth) %>%
             filter(date >= window_start, date <= vintage_date) %>%
