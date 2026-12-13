@@ -98,7 +98,10 @@ lag_peaks <- read_csv(glue("./corr_pif_fcast_vars_peaks_{vintage_label}.csv"))
 
 candidate_lags <- list()
 for (i in names(candidate_vars))
-  {candidate_lags[[i]] <- sort(unique(c(candidate_vars[[i]], lag_peaks$lag[lag_peaks$variable == i])))}
+  {# shock peaks are a differencing artifact - the dummy switch spike dominates ccf - so shock terms
+   # inherit candidate lags from their plain version, same variable with era-specific slope
+   peak_var <- str_remove(i, "_shock$")
+   candidate_lags[[i]] <- sort(unique(c(candidate_vars[[i]], lag_peaks$lag[lag_peaks$variable == peak_var])))}
 
 # lag floor - no driver affects payoff same month, 30-45 days to close and post
 # business_days is in the base pinned at lag 0, calendar known in advance, so every periphery candidate floors at 1
